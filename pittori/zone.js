@@ -866,4 +866,86 @@ export const ZONE = {
       };
     },
   },
+
+  // Il centro del mondo unito (30/11, Luca: «una sua palette arcana»): l'anello e l'isola della torre.
+  // Pietra blu notte con le venature, cerchi di rune che brillano d'azzurro e di magenta, schegge di
+  // cristallo, obelischi incisi; il cielo è un crepuscolo indaco con un filo di magenta all'orizzonte.
+  arcano: {
+    nome: 'Arcano',
+    cielo: [[0, '#0e0a24'], [0.55, '#3a2468'], [1, '#c45aa8']],
+    nebbia: '#3c2a62', nuvole: ['#d8ccf2', '#5a4686'],
+    luce: { cielo: '#c8c0ff', terra: '#1a1030', amb: 0.95, sole: '#e8dcff', forza: 2.2, riflesso: '#5ae0ff', forzaRiflesso: 1.5, daRiflesso: [-7, 4, 6] },
+    cima: { colori: ['#4a4a7a', '#53528a', '#45447a'], raggio: 0.05, bitorzoli: 0.03 },
+    pancia: ['#2e2850', '#28224a'], roccia: '#5a5690', radice: '#201a3c',
+
+    arredo(k, x, y, rnd) {
+      // una casella su tre ha un cerchio di rune acceso (piatto: ci si cammina sopra)
+      if ((x * 5 + y * 7) % 3 === 0) {
+        const col = (x + y) % 2 ? '#5ae0ff' : '#e060d0';
+        const a = k.mesh(k.varia('cerchio-runico', () => new THREE.TorusGeometry(0.3, 0.018, 4, 36)), k.lucente(col, 1.6), x, 0.006, y); a.rotation.x = Math.PI / 2; a.castShadow = false; k.add(a);
+        const b = k.mesh(k.varia('cerchio-runico-dentro', () => new THREE.TorusGeometry(0.2, 0.012, 4, 6)), k.lucente(col, 1.3), x, 0.006, y); b.rotation.set(Math.PI / 2, 0, (x + y) * 0.4); b.castShadow = false; k.add(b);
+      } else if (rnd() < 0.35) { // una venatura chiara nella pietra
+        const v = k.mesh(k.varia('venatura', () => new THREE.BoxGeometry(0.42, 0.006, 0.025)), '#8a86c8', x + (rnd() - 0.5) * 0.3, 0.004, y + (rnd() - 0.5) * 0.3); v.rotation.y = rnd() * 3; v.castShadow = false; k.add(v);
+      }
+      if (rnd() > 0.22) return;
+      const [dx, dz] = angolo(rnd, Math.floor(rnd() * 4));
+      for (let j = 0; j < 2; j++) { // schegge di cristallo
+        const o = k.mesh(k.varia('scheggia-arcana', () => new THREE.OctahedronGeometry(0.06, 0)), k.lucente(j ? '#b07af0' : '#7ad8ff', 0.8), x + dx + j * 0.06, 0.06, y + dz - j * 0.04);
+        o.scale.set(0.7, 1.8 - j * 0.5, 0.7); o.rotation.set(j * 0.4, j, -j * 0.3); k.add(o);
+      }
+    },
+    // sotto i bordi: catene di luce che pendono nel vuoto, con un cristallo in fondo
+    bordo(k, x, y, verso, rnd) {
+      if (rnd() > 0.4) return;
+      const [vx, vz] = verso, t = (rnd() - 0.5) * 0.6, px = x + vx * 0.47 + vz * t, pz = y + vz * 0.47 + vx * t, l = 0.3 + rnd() * 0.4;
+      for (let j = 0; j < Math.round(l / 0.09); j++) {
+        const a = k.mesh(k.varia('anello-luce', () => new THREE.TorusGeometry(0.035, 0.01, 4, 10)), '#8a7ac8', px, -0.32 - j * 0.09, pz); a.rotation.y = j % 2 ? Math.PI / 2 : 0; a.castShadow = false; k.add(a);
+      }
+      const g = k.mesh(k.varia('goccia-arcana', () => new THREE.OctahedronGeometry(0.06, 0)), k.lucente(rnd() < 0.5 ? '#5ae0ff' : '#e060d0', 1.4), px, -0.38 - l, pz); g.scale.y = 1.7; g.castShadow = false; k.add(g);
+    },
+    // il cespuglio è un ciuffo di cristalli viola
+    cespuglio(k, x, y, rnd) {
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + rnd(), d = i ? 0.15 : 0;
+        const o = k.mesh(k.varia('cristallo-arcano', () => new THREE.OctahedronGeometry(0.12, 0)), k.vetro('#a68af0'), x + Math.cos(a) * d, 0.15, y + Math.sin(a) * d);
+        o.scale.set(0.8, 1.9 - d * 2, 0.8); o.rotation.set(Math.cos(a) * d * 2.5, a, Math.sin(a) * d * 2.5); k.add(o);
+      }
+    },
+    // l'albero è un obelisco nero con la runa accesa
+    albero(k, x, y) {
+      k.add(k.mesh(k.varia('obelisco', () => k.bitorzola(new THREE.CylinderGeometry(0.14, 0.26, 1.5, 4, 2), 0.01, 4)), '#2a2648', x, 0.75, y));
+      const p = k.mesh(k.varia('punta-obelisco', () => new THREE.ConeGeometry(0.15, 0.3, 4)), '#2a2648', x, 1.65, y); k.add(p);
+      const r = k.mesh(k.varia('runa-obelisco', () => new THREE.BoxGeometry(0.08, 0.3, 0.02)), k.lucente('#5ae0ff', 2), x, 0.9, y + 0.19); r.castShadow = false; k.add(r);
+    },
+    // lo scoglio è un blocco squadrato con le incisioni
+    scoglio(k, x, y) {
+      k.add(k.mesh(k.varia('blocco-arcano', () => new RoundedBoxGeometry(0.55, 0.4, 0.5, 2, 0.05)), '#3a3666', x, 0.2, y));
+      const r = k.mesh(k.varia('incisione', () => new THREE.BoxGeometry(0.3, 0.02, 0.02)), k.lucente('#e060d0', 1.6), x, 0.25, y + 0.26); r.castShadow = false; k.add(r);
+    },
+    // la colonna: pietra scura con tre anelli di luce
+    pilastro(k, x, y) {
+      k.add(k.mesh(k.varia('fusto-arcano', () => k.bitorzola(new THREE.CylinderGeometry(0.22, 0.26, 1.5, 8, 3), 0.015, 4)), '#34305c', x, 0.75, y));
+      for (const h of [0.45, 0.85, 1.25]) { const a = k.mesh(k.varia('anello-arcano', () => new THREE.TorusGeometry(0.25, 0.02, 4, 20)), k.lucente('#5ae0ff', 1.4), x, h, y); a.rotation.x = Math.PI / 2; a.castShadow = false; k.add(a); }
+    },
+    // lontano: frammenti di pietra scura con un cristallo acceso
+    sfondo(k, x, z, y, rnd) {
+      const g = isolotto(k, 0.5 + Math.round(rnd() * 2) / 2, '#4a4a7a', '#28224a'); g.position.set(x, y, z); g.scale.setScalar(0.8); k.add(g);
+      const c = k.mesh(k.varia('guglia', () => new THREE.OctahedronGeometry(0.28, 0)), k.lucente(rnd() < 0.5 ? '#5ae0ff' : '#c070f0', 0.9), 0, 0.7, 0); c.scale.set(0.6, 2, 0.6); g.add(c);
+    },
+    // le rune che girano lente attorno, a mezz'aria
+    vita(k, scene, liv) {
+      const W = liv.W, H = liv.H, rnd = Math.random, cols = ['#5ae0ff', '#e060d0', '#b07af0'];
+      const mats = cols.map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+      k.materiali.push(...mats);
+      const geo = new THREE.OctahedronGeometry(0.04, 0);
+      const gr = sciame(scene, 40, (i) => { const o = new THREE.Mesh(geo, mats[i % 3]); o.userData = { a: rnd() * 6.3, r: 2 + rnd() * (Math.min(W, H) / 2), v: (rnd() < 0.5 ? -1 : 1) * (0.05 + rnd() * 0.12), h: 0.3 + rnd() * 2.2, f: rnd() * 6 }; return o; });
+      return (dt, t) => {
+        for (const o of gr) {
+          const u = o.userData; u.a += u.v * dt;
+          o.position.set(W / 2 + Math.cos(u.a) * u.r, u.h + Math.sin(t * 0.8 + u.f) * 0.2, H / 2 + Math.sin(u.a) * u.r);
+          o.rotation.y += dt;
+        }
+      };
+    },
+  },
 };

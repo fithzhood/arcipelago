@@ -137,7 +137,7 @@ function misura() {
   pittore?.dimensioni(w, h);
 }
 
-async function scegli(i, { chiuso = false } = {}) {
+async function scegli(i, { chiuso = false, risale = null } = {}) {
   const mio = ++richiesta;
   const s = STILI[i];
   const mod = await s.carica();
@@ -146,7 +146,7 @@ async function scegli(i, { chiuso = false } = {}) {
   tela3d.hidden = s.tipo !== '3d'; tela2d.hidden = s.tipo !== '2d';
   // nel mondo unito ogni sottolivello ha l'aspetto del suo mondo (la zona scritta nel suo file)
   const zz = zonaQui();
-  pittore = mod.crea(s.tipo === '3d' ? renderer : tela2d, gioco, anim, { zona: zz, chiuso });
+  pittore = mod.crea(s.tipo === '3d' ? renderer : tela2d, gioco, anim, { zona: zz, chiuso, risale });
   pittore.zona = zz;
   indice = i;
   misura();
@@ -271,21 +271,27 @@ async function talismanoSotto() {
     cartiglio.querySelector('.sotto').textContent = `Negli altri mondi si accendono ${COSA_ACCENDE[t.mondo]}`;
     cartiglio.classList.add('visto');
     await new Promise((ok) => setTimeout(ok, 1800));
-    await pittore.chiudiSipario();
     // il mondo si ricostruisce: stessa partita (lastre degli altri mondi, personaggi, sigilli risolti,
-    // isole scoperte), mappa nuova; sparisce solo ciò che stava nel mondo ricostruito
+    // isole scoperte), mappa nuova; sparisce solo ciò che stava nel mondo ricostruito. Niente sipario
+    // (30/11, Luca): la terra nuova risale da sotto e riempie i buchi, a ondate dal talismano
     const vecchio = gioco, nuovo = giocoMondo(vecchio.def, vecchio.risolti);
+    const reg = nuovo.liv.regioni.find((r) => r.nome === t.mondo), celle = new Set();
+    nuovo.liv.celle.forEach(({ x, y, c }, i) => { if (reg && nuovo.liv.regioneDi(x, y) === reg && '#bt'.includes(c) && !'#bt'.includes(vecchio.liv.celle[i].c)) celle.add(x + ',' + y); });
     const st = JSON.parse(JSON.stringify(vecchio.stato)), viaId = new Set();
     for (const l of st.lastre) { const r = nuovo.liv.regioneDi(l.celle[0].x, l.celle[0].y); if (r && talismani.has(r.nome)) viaId.add(l.id); }
     st.lastre = st.lastre.filter((l) => !viaId.has(l.id));
     nuovo.stato = st;
     for (const e of vecchio.esplorati) nuovo.esplorati.add(e);
+    const zoom = anim.zoom;
     gioco = nuovo; anim = nuovoAnim(gioco);
     pittore.dispose(); pittore = null;
-    await scegli(indice, { chiuso: true });
-    cartiglio.querySelector('.sotto').textContent = 'Il mondo ' + MONDI_NOMI[t.mondo] + ' si è ricostruito';
-    tCartiglio = setTimeout(() => cartiglio.classList.remove('visto'), 2600);
-    await pittore.apriSipario();
+    await scegli(indice, { risale: { celle, da: [t.x, t.y] } });
+    // la telecamera si allontana per far vedere il mondo che si ricompone, poi torna dov'era
+    anim.zoom = Math.max(zoom, 2);
+    cartiglio.querySelector('.sotto').textContent = 'Il mondo ' + MONDI_NOMI[t.mondo] + ' si ricostruisce';
+    await pittore.risalita;
+    await new Promise((ok) => { const z0 = anim.zoom, t0 = performance.now(); const passo = () => { const u = Math.min(1, (performance.now() - t0) / 900); anim.zoom = z0 + (zoom - z0) * u * u * (3 - 2 * u); if (u < 1) requestAnimationFrame(passo); else ok(); }; passo(); });
+    tCartiglio = setTimeout(() => cartiglio.classList.remove('visto'), 1200);
   } finally { inTransito = false; comandi(); }
 }
 
