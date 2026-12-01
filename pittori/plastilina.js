@@ -11,6 +11,8 @@ import { coniglio, volpe, gatto, animaZampe } from './animali.js';
 import { ZONE } from './zone.js';
 
 const FIGURE = { coniglio, volpe, gatto };
+// i talismani dei mondi, nell'ordine delle nicchie della torre, col loro colore
+const TALISMANI = [['prato', '#5aa040'], ['mulini', '#d8a840'], ['specchi', '#8ab8e8'], ['fuoco', '#e05a2a'], ['giardino', '#f08ab0']];
 // metà dell'altezza della tela in pixel veri: serve ai granelli dei glifi per avere una misura nel mondo
 const ALTEZZA_SCHERMO = { value: 400 };
 
@@ -276,6 +278,55 @@ export function crea(renderer, gioco, anim, opz = {}) {
     scintille = { punti, vel, alto: 2 };
     return punti;
   }
+  /**
+   * La torre al centro del mondo unito (29/11): chiusa finché non si hanno tutti i talismani. Quattro
+   * piani di pietra che si stringono, una guglia col cristallo, la porta scura verso sud e cinque
+   * nicchie, una per mondo, coi talismani ancora spenti.
+   */
+  function torreFinale(k, [cx, cz]) {
+    const g = new THREE.Group(); g.position.set(cx, 0, cz); k.add(g);
+    const m = (geo, col, x, y, z) => { const o = mesh(geo, col, x, y, z); g.add(o); return o; };
+    const piani = [[2.1, 1.4, '#ddd2c0'], [1.75, 1.3, '#d2c6b2'], [1.4, 1.2, '#ddd2c0'], [1.05, 1.1, '#d2c6b2']];
+    let y = 0;
+    piani.forEach(([r, h, col], i) => {
+      m(bitorzola(new THREE.CylinderGeometry(r * 0.94, r, h, 24, 3), 0.05, 3, i), col, 0, y + h / 2, 0);
+      m(bitorzola(new THREE.TorusGeometry(r * 0.98, 0.09, 6, 28), 0.02, 4, i), '#b8a890', 0, y + h, 0).rotation.x = Math.PI / 2;
+      y += h;
+    });
+    m(bitorzola(new THREE.ConeGeometry(1.2, 1.6, 20, 3), 0.05, 4), '#7a5aa0', 0, y + 0.8, 0);
+    m(new THREE.OctahedronGeometry(0.28, 1), lucente('#c8a8ff', 1.8), 0, y + 1.9, 0).scale.y = 1.6;
+    // la porta chiusa, verso sud (verso chi guarda)
+    // coi cinque talismani la porta si apre: dentro c'è luce
+    const aperta = TALISMANI.every(([mondo]) => gioco.talismani?.has(mondo));
+    m(new RoundedBoxGeometry(0.9, 1.1, 0.2, 2, 0.08), aperta ? lucente('#ffd8a0', 1.6) : '#3a2a3a', 0, 0.55, 2.05);
+    m(bitorzola(new THREE.TorusGeometry(0.45, 0.08, 6, 16, Math.PI), 0.01, 4), '#b8a890', 0, 1.1, 2.08);
+    // le cinque nicchie: Prato, Mulini, Specchi, Fuoco, Giardino. Spente finché non c'è il talismano;
+    // col talismano la sua gemma si accende e si ingrandisce
+    TALISMANI.forEach(([mondo, col], i) => {
+      const a = Math.PI / 2 + ((i + 0.5) / 5) * Math.PI * 2, r = 1.8, preso = gioco.talismani?.has(mondo);
+      m(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 16), '#4a3a44', Math.cos(a) * r, 2.0, Math.sin(a) * r).rotation.set(Math.PI / 2, 0, -a + Math.PI / 2);
+      if (preso) { const gm = m(varia('gemma', () => new THREE.OctahedronGeometry(0.17, 0)), lucente(col, 2.2), Math.cos(a) * (r + 0.1), 2.0, Math.sin(a) * (r + 0.1)); gm.scale.y = 1.5; gm.castShadow = false; }
+      else m(palla(0.13, 10), A(col, { rough: 0.6 }), Math.cos(a) * (r + 0.05), 2.0, Math.sin(a) * (r + 0.05)).material.transparent = false;
+    });
+  }
+
+  /**
+   * Il talismano di un mondo, dove lo custodisce il boss: un piedistallo di pietra, un anello d'oro e la
+   * gemma del colore del mondo (lo stesso della nicchia della torre). Sparisce quando lo si prende.
+   */
+  function talismano(k, x, z, mondo) {
+    const col = TALISMANI.find(([m]) => m === mondo)?.[1] || '#ffffff';
+    k.add(mesh(varia('piedistallo', () => bitorzola(new THREE.CylinderGeometry(0.26, 0.34, 0.36, 10, 2), 0.03, 4)), '#d6ccbc', x, 0.18, z));
+    k.add(mesh(varia('capitello', () => bitorzola(new RoundedBoxGeometry(0.62, 0.1, 0.62, 2, 0.04), 0.02, 4)), '#c4b8a6', x, 0.4, z));
+    const an = mesh(varia('anello-talismano', () => new THREE.TorusGeometry(0.22, 0.035, 8, 24)), '#e0b040', x, 0.86, z); an.rotation.x = 1.2; an.castShadow = false; k.add(an);
+    const gm = mesh(varia('gemma-talismano', () => new THREE.OctahedronGeometry(0.2, 0)), lucente(col, 2.4), x, 0.86, z); gm.scale.y = 1.5; k.add(gm);
+  }
+  /** Un fuoco spento (finché non si ha il talismano del Fuoco): il braciere freddo, con la cenere. */
+  function braciere(k, x, z) {
+    k.add(mesh(varia('braciere', () => bitorzola(new THREE.CylinderGeometry(0.32, 0.25, 0.16, 20, 2), 0.05, 4)), '#4a3a3e', x, -0.42, z));
+    for (const [a, b] of [[0, 0], [0.1, 0.06], [-0.09, -0.05]]) { const c = mesh(varia('cenere', () => bitorzola(palla(0.09, 8), 0.03, 6)), '#8a8288', x + a, -0.33, z + b); c.scale.y = 0.5; k.add(c); }
+  }
+
   // le scintille non vanno fra gli statici (si muovono): le aggiunge ogniFotogramma alla prima occasione
   const muoviMagia = (scene, dt, t) => {
     if (!scintille) return;
@@ -324,11 +375,48 @@ export function crea(renderer, gioco, anim, opz = {}) {
   g2.fillStyle = gr; g2.fillRect(0, 0, 16, 256);
   const fondale = new THREE.CanvasTexture(cv); fondale.colorSpace = THREE.SRGBColorSpace;
 
+  // Nel mondo unito cielo, nebbia e luce seguono la fetta dove sta chi si comanda: entrando in un altro
+  // mondo sfumano in un secondo e mezzo verso i suoi. Le isole hanno già l'aspetto della loro fetta.
+  let luciZona = null, zonaCielo = opz.zona || 'iniziale', sfuma = null;
+  const C3 = (c) => new THREE.Color(c);
+  let cieloOra = { cielo: Z.cielo.map(([, c]) => C3(c)), nebbia: C3(Z.nebbia) }; // i colori di adesso, anche a metà sfumatura
+  const fotoCielo = () => ({ cielo: cieloOra.cielo.map((c) => c.clone()), nebbia: cieloOra.nebbia.clone(),
+    luci: luciZona && { ec: luciZona.emi.color.clone(), et: luciZona.emi.groundColor.clone(), ei: luciZona.emi.intensity, sc: luciZona.s.color.clone(), si: luciZona.s.intensity, rc: luciZona.r.color.clone(), ri: luciZona.r.intensity } });
+  function seguiCielo(p, dt) {
+    const L = p.gioco.liv;
+    if (!L.regioni.length || sotto) return;
+    const st = p.gioco.stato, io = st.personaggi[st.attivo], zn = L.regioneDi(io.x, io.y)?.zona;
+    if (zn && zn !== zonaCielo && ZONE[zn]) {
+      const ZZ = ZONE[zn];
+      sfuma = { da: fotoCielo(), a: { cielo: ZZ.cielo.map(([, c]) => C3(c)), stop: ZZ.cielo.map(([t]) => t), nebbia: C3(ZZ.nebbia), L: ZZ.luce }, t: 0 };
+      zonaCielo = zn;
+    }
+    if (!sfuma) return;
+    sfuma.t = Math.min(1, sfuma.t + dt / 1.5);
+    const k = sfuma.t * sfuma.t * (3 - 2 * sfuma.t), { da, a } = sfuma;
+    const cielo = a.cielo.map((c, i) => (da.cielo[i] || da.cielo[da.cielo.length - 1]).clone().lerp(c, k)), nebbia = da.nebbia.clone().lerp(a.nebbia, k);
+    cieloOra = { cielo, nebbia };
+    const gr = g2.createLinearGradient(0, 0, 0, 256);
+    cielo.forEach((c, i) => gr.addColorStop(a.stop[i], '#' + c.getHexString()));
+    g2.fillStyle = gr; g2.fillRect(0, 0, 16, 256); fondale.needsUpdate = true;
+    if (p.scene.fog) p.scene.fog.color.copy(nebbia);
+    // il mare di nuvole sotto le isole: è quello che si vede di più, guardando in giù
+    // (la nebbia è già a metà strada fra le due zone, quindi anche il mare sfuma; nel Prato torna quasi com'era)
+    if (mare) { mare.m.material.color.set('#e4ebf7').lerp(nebbia, 0.3); mare.m.children[0]?.material.color.set('#9fc0ea').lerp(nebbia, 0.8); }
+    if (luciZona && da.luci) {
+      const q = luciZona, l = da.luci, A2 = a.L;
+      q.emi.color.copy(l.ec).lerp(C3(A2.cielo), k); q.emi.groundColor.copy(l.et).lerp(C3(A2.terra), k); q.emi.intensity = l.ei + (A2.amb - l.ei) * k;
+      q.s.color.copy(l.sc).lerp(C3(A2.sole), k); q.s.intensity = l.si + (A2.forza - l.si) * k;
+      q.r.color.copy(l.rc).lerp(C3(A2.riflesso), k); q.r.intensity = l.ri + (A2.forzaRiflesso - l.ri) * k;
+    }
+    if (sfuma.t >= 1) sfuma = null;
+  }
+
   return new Base3D(renderer, gioco, anim, {
     cielo: fondale, coloreNebbia: Z.nebbia, nebbia: [22, 60], glifiOpachi: true, // niente più `bolle` (21/11, Luca): l'impasto resta fermo
     luci(scene, centro) {
       const L = Z.luce;
-      scene.add(new THREE.HemisphereLight(L.cielo, L.terra, L.amb));
+      const emi = new THREE.HemisphereLight(L.cielo, L.terra, L.amb); scene.add(emi);
       const s = new THREE.DirectionalLight(L.sole, L.forza);
       s.position.set(centro.x - 9, 16, centro.z + 6); s.target.position.copy(centro);
       s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.radius = 6;
@@ -337,6 +425,7 @@ export function crea(renderer, gioco, anim, opz = {}) {
       scene.add(s, s.target);
       const r = new THREE.DirectionalLight(L.riflesso, L.forzaRiflesso); r.position.set(centro.x + L.daRiflesso[0], L.daRiflesso[1], centro.z + L.daRiflesso[2]);
       r.target.position.copy(centro); scene.add(r, r.target);
+      luciZona = { emi, s, r };
       return s; // il sole segue la telecamera: su un mondo grande l'ombra deve stare dove si guarda
     },
     isole(scene, liv) {
@@ -345,13 +434,17 @@ export function crea(renderer, gioco, anim, opz = {}) {
       // caselle di isola, rifare i bitorzoli per ciascuna costava secondi di caricamento. Suddivisioni
       // misurate sull'overworld finto (strumenti/mondo-finto.js): la cassetta a 3, la pancia a 14.
       // Forme, colori e oggetti vengono dalla zona (zone.js).
-      const VAR = 8, C = Z.cima, k = { ...K, varia, lucente, vetro, add: (o) => scene.add(o) };
+      const VAR = 8, k = { ...K, varia, lucente, vetro, add: (o) => scene.add(o) };
       const LATI = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      // il mondo unito (29/11): ogni casella prende l'aspetto della sua regione (la sua fetta)
+      const zonaDi = (x, y) => { const r = liv.regioni.length && liv.regioneDi(Math.round(x), Math.round(y)); return r && ZONE[r.zona] ? (sotto ? incanta(ZONE[r.zona]) : ZONE[r.zona]) : Z; };
+      const nomeZona = (x, y) => (liv.regioni.length && liv.regioneDi(Math.round(x), Math.round(y))?.zona) || opz.zona || 'iniziale';
       for (const { x, y, c } of liv.celle) {
+        const Z = zonaDi(x, y), C = Z.cima, zn = nomeZona(x, y);
         if ('#bt'.includes(c)) {
           // un pezzo di plastilina per casella, appena più largo: si schiacciano l'uno contro l'altro
           const v = (x * 7 + y) % VAR, w = (x + y * 9) % VAR;
-          scene.add(mesh(varia('cima' + v, () => bitorzola(new RoundedBoxGeometry(1.06, 0.34, 1.06, 3, C.raggio), C.bitorzoli, 2.5, v)), C.colori[(x * 3 + y * 5) % C.colori.length], x, -0.17, y));
+          scene.add(mesh(varia('cima' + zn + v, () => bitorzola(new RoundedBoxGeometry(1.06, 0.34, 1.06, 3, C.raggio), C.bitorzoli, 2.5, v)), C.colori[(x * 3 + y * 5) % C.colori.length], x, -0.17, y));
           let d = 0; while (d < 3 && LATI.every(([a, b]) => eIsola(liv, x + a * (d + 1), y + b * (d + 1)))) d++;
           const sotto = mesh(varia('pancia' + w, () => bitorzola(palla(0.58, 14), 0.18, 2.2, w)), Z.pancia[rnd() < 0.5 ? 0 : 1], x, -0.36 - 0.58 * (1 + d * 0.45) * 0.85, y);
           // la pancia sta sotto l'isola: la sua ombra cadrebbe nel vuoto, e nel passaggio delle ombre era metà dei triangoli
@@ -361,7 +454,7 @@ export function crea(renderer, gioco, anim, opz = {}) {
           else if (c === 't') Z.albero(k, x, y, rnd);
           else if (!pietraIn(x, y)) Z.arredo?.(k, x, y, rnd); // sulle pietre niente fiori né sassi
         } else if (c === 'o' || c === 'p') {
-          scene.add(mesh(varia('scoglio' + (x % VAR), () => bitorzola(new RoundedBoxGeometry(0.88, 0.32, 0.88, 3, C.raggio), C.bitorzoli, 3, x % VAR)), Z.roccia, x, -0.16, y));
+          scene.add(mesh(varia('scoglio' + zn + (x % VAR), () => bitorzola(new RoundedBoxGeometry(0.88, 0.32, 0.88, 3, C.raggio), C.bitorzoli, 3, x % VAR)), Z.roccia, x, -0.16, y));
           const s = mesh(varia('radice' + (y % VAR), () => bitorzola(palla(0.45, 14), 0.15, 2.5, y % VAR)), Z.radice, x, -0.6, y); s.scale.y = 1.3; scene.add(s);
           if (c === 'o') Z.scoglio(k, x, y, rnd); else Z.pilastro(k, x, y, rnd);
         } else if (c === 'f') {
@@ -378,8 +471,19 @@ export function crea(renderer, gioco, anim, opz = {}) {
       // nell'overworld i posti li dà la mappa (strato segni di Tiled)
       const dalla = liv.posti?.casa && [liv.posti.casa, liv.posti.arco || liv.posti.casa];
       // nei sottolivelli (quelli con la meta o la zona tratteggiata) niente casa né rovine: si è dentro il sigillo
-      const posti = !liv.mondo && (liv.meta || liv.sagoma) ? [] : opz.posti || dalla || [[liv.W * 0.15, -2.2], [liv.W * 0.85, -1.8]];
-      if (posti.length) Z.scenografia?.(k, posti, sorgenti);
+      const posti = !liv.mondo && (liv.meta || liv.sagoma) ? [] : liv.regioni.length ? liv.regioni.flatMap((r) => r.posti || []) : opz.posti || dalla || [[liv.W * 0.15, -2.2], [liv.W * 0.85, -1.8]];
+      // nel mondo unito ogni regione ha la sua scenografia, e le sorgenti della sua vita
+      const sorgentiDi = new Map();
+      if (liv.regioni.length && !sotto) {
+        for (const r of liv.regioni) {
+          const s = []; sorgentiDi.set(r, s);
+          if (r.posti) ZONE[r.zona]?.scenografia?.(k, r.posti, s);
+          if (r.torre) torreFinale(k, r.torre);
+          if (r.talismano && !gioco.talismani?.has(r.nome)) talismano(k, r.talismano[0], r.talismano[1], r.nome);
+        }
+      } else if (posti.length) Z.scenografia?.(k, posti, sorgenti);
+      liv.sorgentiDi = sorgentiDi;
+      for (const [x, y] of liv.braceri || []) braciere(k, x, y);
       // sotto il quadro, lontani: isolotti di sfondo a maglie larghe, mai sotto la scenografia.
       // Non fanno ombra: sull'overworld finto raddoppiavano i triangoli del passaggio delle ombre
       const ks = { ...k, mesh: (...a) => { const m = mesh(...a); m.castShadow = false; return m; } };
@@ -390,7 +494,7 @@ export function crea(renderer, gioco, anim, opz = {}) {
       if (Z.sfondo) for (let gx = -fx; gx <= liv.W + fx - (liv.toroide ? 3 : 0); gx += passo) for (let gz = -fz; gz <= liv.H + fz - (liv.toroide ? 3 : 0); gz += passo * 0.9) {
         const x = gx + (rnd() - 0.5) * 2.5, z = gz + (rnd() - 0.5) * 2;
         if (rnd() < 0.3 || posti.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3)) continue;
-        Z.sfondo(ks, x, z, giu - rnd() * 3, rnd);
+        zonaDi(x, z).sfondo?.(ks, x, z, giu - rnd() * 3, rnd);
       }
       if (Z.fondo) { const f = Z.fondo(k, liv); scene.add(f); segue.push(f); }
       else mare = mareDiNuvole(sotto);
@@ -505,6 +609,15 @@ export function crea(renderer, gioco, anim, opz = {}) {
       const alone = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.52, 40), new THREE.MeshBasicMaterial({ color: '#ffd070', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
       alone.rotation.x = -Math.PI / 2; alone.position.y = 0.08; alone.renderOrder = 3; g.add(alone);
       materiali.push(segno.material, alone.material);
+      // il sigillo del boss: una corona di punte di pietra col colore del suo talismano in cima
+      if (p.boss) {
+        const col = TALISMANI.find(([m]) => m === p.boss)?.[1] || '#ffffff';
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2, pu = mesh(varia('punta-boss', () => bitorzola(new THREE.ConeGeometry(0.07, 0.34, 6), 0.01, 4)), '#8a7e70', Math.cos(a) * 0.42, 0.17, Math.sin(a) * 0.42);
+          g.add(pu);
+          const gm = mesh(varia('gemmina', () => new THREE.OctahedronGeometry(0.045, 0)), lucente(col, 1.8), Math.cos(a) * 0.42, 0.37, Math.sin(a) * 0.42); gm.castShadow = false; g.add(gm);
+        }
+      }
       g.userData = { segno, alone, fase: (p.x * 7 + p.y * 3) % 6 };
       if (p.catene?.length) g.userData.catene = catene(g, p.catene.length);
       return g;
@@ -605,8 +718,21 @@ export function crea(renderer, gioco, anim, opz = {}) {
         if (!mare.m.parent) p.scene.add(mare.m);
         mare.m.position.x = Math.round(p.anim.mira.x / mare.T) * mare.T; mare.m.position.z = Math.round(p.anim.mira.z / mare.T) * mare.T;
       }
-      vita ??= Z.vita?.({ ...K, varia, lucente, vetro }, p.scene, p.gioco.liv, sorgenti) || (() => {});
+      vita ??= (() => {
+        const L = p.gioco.liv, kk = { ...K, varia, lucente, vetro };
+        if (!L.regioni.length || !L.sorgentiDi?.size) return Z.vita?.(kk, p.scene, L, sorgenti) || (() => {});
+        // nel mondo unito ogni regione ha la sua vita, in un gruppo spostato dove sta la regione
+        const sposta = (q, dx, dz) => (Array.isArray(q) && typeof q[0] === 'number' ? [q[0] + dx, q[1], q[2] + dz]
+          : q && typeof q === 'object' ? Object.fromEntries(Object.entries(q).map(([a, b]) => [a, sposta(b, dx, dz)])) : q);
+        const fn = L.regioni.map((r) => {
+          const ZZ = ZONE[r.zona]; if (!ZZ?.vita) return null;
+          const g = new THREE.Group(); g.position.set(r.x, 0, r.y); p.scene.add(g);
+          return ZZ.vita(kk, g, { ...L, W: r.w, H: r.h }, (L.sorgentiDi.get(r) || []).map((q) => sposta(q, -r.x, -r.y)));
+        }).filter(Boolean);
+        return (dt, t) => { for (const f of fn) f(dt, t); };
+      })();
       vita(dt, p.anim.tempo);
+      seguiCielo(p, dt);
       muoviMagia(p.scene, dt, p.anim.tempo);
     },
     dispose: () => { materiali.forEach((m) => m.dispose()); geoS.dispose(); fondale.dispose(); trameSegni.forEach((t) => t.dispose()); },

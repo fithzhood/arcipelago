@@ -1,6 +1,6 @@
 // Contenitore delle prove di stile: stesso quadro, stesse regole, stesse animazioni; cambia solo il pittore.
 import * as THREE from 'three';
-import { caricaLivello, Gioco } from './logica.js';
+import { caricaLivello, Gioco, ricostruisci } from './logica.js';
 import { LIVELLO_PROVA, LIVELLO_FUSIONE, LIVELLO_DUE } from './livello.js';
 import { STILI } from './stili.js';
 import { Animatore } from './animatore.js';
@@ -24,10 +24,12 @@ const bozze = new Map(), salvate = new Map();
 // la barra in alto con zone e quadri di prova (Luca, 21/11), né i tasti 1-6 che la sostituiscono
 const demo = !sviluppo || q.get('demo') === '1'; // ?demo=1 per provarla anche in locale
 const quadroChiesto = q.get('quadro') || (demo ? 'mondo' : 'prova');
+// i quadri che sono parti del mondo (overworld disegnati in Tiled); la zona la dice la mappa
+const MAPPE = { mondo: 'livelli/zona-iniziale.json', rotazione: 'livelli/zona-rotazione.json', specchi: 'livelli/zona-specchi.json', fuoco: 'livelli/zona-fuoco.json', giardino: 'livelli/zona-due.json', tutto: 'livelli/mondo.json', torre: 'livelli/sottolivelli/torre.json' };
 // ?prova=grande: overworld finto a grandezza vera, solo per misurare il costo del disegno
 const defLivello = q.get('prova') === 'grande'
   ? (await import('./strumenti/mondo-finto.js')).mondoFinto({ W: +q.get('w') || 96, H: +q.get('h') || 72 })
-  : quadroChiesto === 'mondo' ? await caricaMappa('livelli/zona-iniziale.json')
+  : MAPPE[quadroChiesto] ? await caricaMappa(MAPPE[quadroChiesto])
   : { fusione: LIVELLO_FUSIONE, due: LIVELLO_DUE }[quadroChiesto] || LIVELLO_PROVA;
 // le mappe disegnate in Tiled (esportate in JSON: vedi HANDOFF.md)
 async function caricaMappa(url) {
@@ -47,6 +49,9 @@ async function caricaMappa(url) {
  * dalla mappa: se i sigilli si spostano, si rinumerano da soli. Le isole irraggiungibili vanno in fondo.
  */
 async function numera(def) {
+  // nel mondo unito i numeri li scrive componi-mondo.mjs, mondo per mondo: esplorarlo tutto insieme non finisce
+  // (la porta della torre non ha numero)
+  if (def.sigilli.every((s) => s.numero || s.torre)) return;
   const { esplora } = await import('./misura.js');
   const liv = caricaLivello(def), r = esplora(liv), isole = [...new Set(liv.tratti.map((t) => t.nome))];
   const quanto = (t) => (r.arrivi.has(t) ? r.arrivi.get(t).length : 1e6 + isole.indexOf(t));
@@ -63,14 +68,26 @@ let pittore = null, attesa = null, indice = -1, richiesta = 0;
 const NOMI = { coniglio: 'Il coniglio', gatto: 'Il gatto' };
 const nuovoAnim = (g) => new Animatore(g, {
   suCaduta: (chi) => { avviso.innerHTML = `${NOMI[chi] || 'Il coniglio'} è caduto. <b>Z</b> per tornare indietro.`; avviso.hidden = false; },
-  suFine: () => { riprendi(); comandi(); if (aCasa && !anim.occupato) { aCasa = false; fineDemo(); } },
+  suFine: () => { riprendi(); comandi(); if (aCasa && !anim.occupato) { aCasa = false; fineDemo(); } if (!anim.occupato) talismanoSotto(); },
   suEntra: (s) => entra(s),
   suVince: () => esci(true),
 });
 // il livello in corso; nei sottolivelli, quello da cui si è entrati aspetta in `pila` col suo
 // pittore ancora vivo (rifare l'overworld costerebbe un secondo a ogni uscita)
-let gioco = new Gioco(caricaLivello(defLivello));
-gioco.def = defLivello;
+// ---- i talismani (29/11, PROGETTO §5): uno per mondo, dietro il sigillo del boss. Accendono negli
+// altri mondi la meccanica del loro (glifi, fuochi, gatto) e ricostruiscono il loro mondo in pianura.
+// Nel mondo unito si ricordano, coi sigilli risolti; ?talismani=tutti|nessuno|prato,fuoco per le prove.
+const MONDI_NOMI = { prato: 'del Prato', mulini: 'dei Mulini', specchi: 'degli Specchi', fuoco: 'del Fuoco', giardino: 'del Giardino' };
+const COSA_ACCENDE = { prato: 'i glifi «fino in fondo»', mulini: 'le rotazioni', specchi: 'le simmetrie', fuoco: 'i fuochi', giardino: 'il gatto' };
+const unito = quadroChiesto === 'tutto';
+const leggiJSON = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
+const qt = q.get('talismani');
+const talismani = new Set(qt === 'tutti' ? Object.keys(MONDI_NOMI) : qt === 'nessuno' ? [] : qt ? qt.split(',') : unito ? leggiJSON('arcipelago-talismani') : []);
+const salvaProgressi = () => { if (!unito || qt) return; try { localStorage.setItem('arcipelago-talismani', JSON.stringify([...talismani])); localStorage.setItem('arcipelago-risolti', JSON.stringify([...(pila[0]?.gioco || gioco).risolti])); } catch { /* niente */ } };
+const giocoMondo = (def, risolti = []) => { const g = new Gioco(caricaLivello(def.regioni?.length ? ricostruisci(def, talismani) : def), { risolti }); g.def = def; g.talismani = talismani; return g; };
+let gioco = giocoMondo(defLivello, unito && !qt ? leggiJSON('arcipelago-risolti') : []);
+// per le prove: ?scoperto=tutto toglie le nuvole da tutte le isole
+if (sviluppo && q.get('scoperto') === 'tutto') for (const t of gioco.liv.tratti) gioco.esplorati.add(t.nome);
 let anim = nuovoAnim(gioco);
 const pila = [];
 let inTransito = false;
@@ -81,8 +98,9 @@ const tasto = (i) => (i === 9 ? '0' : String(i + 1));
 
 // con un solo stile la barra serve a scegliere la zona (tasti 1 2, ?zona=) e il quadro di prova
 // (tasti 3 4 5, ?quadro=). Il quadro si cambia ricaricando: ognuno ha le sue regole e i suoi personaggi.
-const ZONE_PROVA = [['iniziale', 'Prato'], ['fuoco', 'Fuoco']];
-const QUADRI = [['prova', 'Prova'], ['fusione', 'Fusione'], ['due', 'In due'], ['mondo', 'Mondo']];
+const ZONE_PROVA = [['iniziale', 'Prato'], ['fuoco', 'Fuoco'], ['rotazione', 'Mulini'], ['specchi', 'Specchi'], ['due', 'Giardino']];
+const QUADRI = [['prova', 'Prova'], ['fusione', 'Fusione'], ['due', 'In due'], ['mondo', 'Mondo'], ['rotazione', 'Mondo 2'], ['specchi', 'Mondo 3'], ['fuoco', 'Mondo 4'], ['giardino', 'Mondo 5'], ['tutto', 'Tutto'], ['torre', 'Torre']];
+const NZ = ZONE_PROVA.length;
 // una mappa può dire lei la sua zona; i bottoni la cambiano comunque, per confronto
 let zona = q.get('zona') || defLivello.zona || leggi('arcipelago-zona', 'iniziale');
 const quadro = quadroChiesto;
@@ -98,10 +116,11 @@ if (demo) { bottoni.style.display = 'none'; document.querySelectorAll('.solo-svi
 else if (soloUno) {
   ZONE_PROVA.forEach(([id, nome], i) => bottone(nome, i + 1, { z: id }, () => scegliZona(id)));
   separa();
-  QUADRI.forEach(([id, nome], i) => bottone(nome, i + 3, { q: id }, () => scegliQuadro(id)));
+  QUADRI.forEach(([id, nome], i) => bottone(nome, i + NZ + 1, { q: id }, () => scegliQuadro(id)));
 }
+function zonaQui() { return unito && gioco.def?.zona ? gioco.def.zona : zona; }
 function scegliZona(id) { zona = id; scrivi('arcipelago-zona', id); scegli(Math.max(0, indice)); }
-function scegliQuadro(id) { const u = new URL(location.href); u.searchParams.set('quadro', id); u.searchParams.set('zona', zona); location.href = u; }
+function scegliQuadro(id) { const u = new URL(location.href); u.searchParams.set('quadro', id); if (MAPPE[id]) u.searchParams.delete('zona'); else u.searchParams.set('zona', zona); location.href = u; }
 if (!soloUno) STILI.forEach((s, i) => {
   const b = document.createElement('button');
   b.innerHTML = `<kbd>${tasto(i)}</kbd>${s.nome}`;
@@ -125,8 +144,10 @@ async function scegli(i, { chiuso = false } = {}) {
   if (mio !== richiesta) return;
   pittore?.dispose();
   tela3d.hidden = s.tipo !== '3d'; tela2d.hidden = s.tipo !== '2d';
-  pittore = mod.crea(s.tipo === '3d' ? renderer : tela2d, gioco, anim, { zona, chiuso });
-  pittore.zona = zona;
+  // nel mondo unito ogni sottolivello ha l'aspetto del suo mondo (la zona scritta nel suo file)
+  const zz = zonaQui();
+  pittore = mod.crea(s.tipo === '3d' ? renderer : tela2d, gioco, anim, { zona: zz, chiuso });
+  pittore.zona = zz;
   indice = i;
   misura();
   [...bottoni.children].forEach((b, j) => b.classList.toggle('scelto', soloUno ? b.dataset.z === zona || b.dataset.q === quadro : j === i));
@@ -141,7 +162,7 @@ function esegui(m) {
   anim.riproduci(m === 'cambia' ? gioco.cambia() : gioco.muovi(...m));
   // fatto il giro (l'approdo è già scoperto), chi rientra nella casa chiude la demo: il foglio arriva a
   // passo finito (suFine)
-  if (demo && !pila.length && da !== 'casa' && chi()?.tratto === 'casa' && gioco.esplorati.has('approdo')) aCasa = true;
+  if (demo && !unito && !pila.length && da !== 'casa' && chi()?.tratto === 'casa' && gioco.esplorati.has('approdo')) aCasa = true;
 }
 let aCasa = false;
 // con due personaggi si passa dall'uno all'altro (spazio, Tab o il pulsante)
@@ -181,10 +202,11 @@ function titoloDi(livello) {
 }
 /** Il nome del sottolivello in grande, mentre si apre il sipario; poi sfuma. */
 let tCartiglio = 0;
-function mostraCartiglio(titolo, facoltativo, numero) {
+function mostraCartiglio(titolo, facoltativo, numero, manca = null) {
   if (!titolo) return;
   cartiglio.querySelector('.nome').textContent = titolo;
-  cartiglio.querySelector('.sotto').textContent = [numero ? 'Sigillo ' + numero : '', facoltativo ? 'facoltativo' : ''].filter(Boolean).join(' · ');
+  // un livello a due meccaniche senza il talismano dell'altro mondo: si dice perché qualcosa è spento
+  cartiglio.querySelector('.sotto').textContent = [numero ? 'Sigillo ' + numero : '', facoltativo ? 'facoltativo' : '', manca ? 'serve il talismano ' + MONDI_NOMI[manca] : ''].filter(Boolean).join(' · ');
   cartiglio.classList.add('visto');
   tCartiglio = setTimeout(() => cartiglio.classList.remove('visto'), 2600);
 }
@@ -195,14 +217,16 @@ async function entra(sigillo) {
   try {
     const [def] = await Promise.all([caricaMappa(`livelli/sottolivelli/${sigillo.livello}.json`), pittore.chiudiSipario()]);
     pila.push({ gioco, anim, pittore, sigillo });
-    gioco = new Gioco(caricaLivello(def)); gioco.def = def; anim = nuovoAnim(gioco);
+    // dentro la torre ci sono altri sigilli: quelli già risolti si ricordano nel mondo da cui si è partiti
+    const radice = pila[0].gioco;
+    gioco = new Gioco(caricaLivello(def, { talismani }), { risolti: def.sigilli?.length ? [...radice.risolti] : [] }); gioco.def = def; gioco.talismani = talismani; anim = nuovoAnim(gioco);
     pittore = null; // quello dell'overworld resta vivo in pila
     await scegli(indice, { chiuso: true });
     titoli.set(sigillo.livello, gioco.liv.titolo);
     comandi();
     // il nome compare a sipario mezzo aperto: sulle nuvole ancora chiuse, bianco su bianco, non si leggeva
-    const t = gioco.liv.titolo, sp = pittore.sipario;
-    const aspetta = () => { if (sp.k < 0.5) mostraCartiglio(t, sigillo.facoltativo, sigillo.numero); else if (sp.k > 0 && pila.length) tCartiglio = setTimeout(aspetta, 50); };
+    const t = gioco.liv.titolo, sp = pittore.sipario, manca = def.talismano && !talismani.has(def.talismano) ? def.talismano : null;
+    const aspetta = () => { if (sp.k < 0.5) mostraCartiglio(t, sigillo.facoltativo, sigillo.numero, manca); else if (sp.k > 0 && pila.length) tCartiglio = setTimeout(aspetta, 50); };
     tCartiglio = setTimeout(aspetta, 50);
     await pittore.apriSipario();
   } catch (err) {
@@ -223,13 +247,47 @@ async function esci(vinto = false) {
     anim.interrompi(); // il coniglio era rimasto sul sigillo per l'animazione: torna dove dice la logica
     // la prima volta il sigillo si spegne e ci si ritrova sopra; rigiocandolo si è già lì: solo il saltello
     if (vinto) anim.riproduci(gioco.risolti.has(su.sigillo.livello) ? [{ tipo: 'risolto' }] : gioco.risolvi(su.sigillo.livello));
-    if (pittore.zona !== zona) { pittore.dispose(); pittore = null; await scegli(indice, { chiuso: true }); }
+    // un livello della torre: si ricorda anche nel mondo, che è quello che si salva
+    if (vinto && pila.length) pila[0].gioco.risolti.add(su.sigillo.livello);
+    if (vinto) salvaProgressi();
+    if (pittore.zona !== zonaQui()) { pittore.dispose(); pittore = null; await scegli(indice, { chiuso: true }); }
     else { pittore.sipario.k = 1; misura(); }
     comandi();
     await pittore.apriSipario();
   } finally { inTransito = false; comandi(); }
 }
 bEsci.onclick = () => { esci(); bEsci.blur(); };
+
+/** Chi si comanda è arrivato sul talismano di un mondo: lo prende, e quel mondo si ricostruisce. */
+async function talismanoSotto() {
+  if (inTransito || pila.length || !gioco.liv.talismani?.length) return;
+  const io = gioco.stato.personaggi[gioco.stato.attivo];
+  const t = gioco.liv.talismani.find((q) => q.x === io.x && q.y === io.y && !talismani.has(q.mondo));
+  if (!t) return;
+  inTransito = true; attesa = null;
+  try {
+    talismani.add(t.mondo); salvaProgressi();
+    cartiglio.querySelector('.nome').textContent = 'Il talismano ' + MONDI_NOMI[t.mondo];
+    cartiglio.querySelector('.sotto').textContent = `Negli altri mondi si accendono ${COSA_ACCENDE[t.mondo]}`;
+    cartiglio.classList.add('visto');
+    await new Promise((ok) => setTimeout(ok, 1800));
+    await pittore.chiudiSipario();
+    // il mondo si ricostruisce: stessa partita (lastre degli altri mondi, personaggi, sigilli risolti,
+    // isole scoperte), mappa nuova; sparisce solo ciò che stava nel mondo ricostruito
+    const vecchio = gioco, nuovo = giocoMondo(vecchio.def, vecchio.risolti);
+    const st = JSON.parse(JSON.stringify(vecchio.stato)), viaId = new Set();
+    for (const l of st.lastre) { const r = nuovo.liv.regioneDi(l.celle[0].x, l.celle[0].y); if (r && talismani.has(r.nome)) viaId.add(l.id); }
+    st.lastre = st.lastre.filter((l) => !viaId.has(l.id));
+    nuovo.stato = st;
+    for (const e of vecchio.esplorati) nuovo.esplorati.add(e);
+    gioco = nuovo; anim = nuovoAnim(gioco);
+    pittore.dispose(); pittore = null;
+    await scegli(indice, { chiuso: true });
+    cartiglio.querySelector('.sotto').textContent = 'Il mondo ' + MONDI_NOMI[t.mondo] + ' si è ricostruito';
+    tCartiglio = setTimeout(() => cartiglio.classList.remove('visto'), 2600);
+    await pittore.apriSipario();
+  } finally { inTransito = false; comandi(); }
+}
 
 // ---- la fine della demo (Luca, 21-22/11): quando si torna alla casa dopo aver fatto il giro delle
 // isole, un foglio con la percentuale (sigilli risolti su quelli delle isole della demo) e l'elenco
@@ -327,8 +385,8 @@ addEventListener('keydown', (e) => {
   else if (k === 'e' && sviluppo) apriEditor();
   else if (k === 'Enter') { e.preventDefault(); rigioca(); }
   else if ((k === ' ' || k === 'Tab') && gioco.stato.personaggi.length > 1) { e.preventDefault(); if (!e.repeat) esegui('cambia'); }
-  else if (!demo && soloUno && /^[1-2]$/.test(k)) scegliZona(ZONE_PROVA[+k - 1][0]);
-  else if (!demo && soloUno && /^[3-6]$/.test(k)) scegliQuadro(QUADRI[+k - 3][0]);
+  else if (!demo && soloUno && /^[1-9]$/.test(k) && +k <= NZ) scegliZona(ZONE_PROVA[+k - 1][0]);
+  else if (!demo && soloUno && /^[1-9]$/.test(k) && QUADRI[+k - NZ - 1]) scegliQuadro(QUADRI[+k - NZ - 1][0]);
   else if (/^[0-9]$/.test(k)) { const i = k === '0' ? 9 : +k - 1; if (STILI[i]) scegli(i); }
 });
 // sul telefono: uno scorrimento = un passo (mai "tocca e ci va da solo": il percorso conta);
@@ -365,7 +423,9 @@ document.getElementById('ricomincia').onclick = ricomincia;
 // e le isole da scoprire. Oggi i progressi non si salvano, quindi basta ricaricare la pagina.
 document.getElementById('reset-demo').onclick = () => {
   if (!confirm('Ricominciare la demo da capo? I sigilli risolti tornano chiusi.')) return;
-  const u = new URL(location.href); u.searchParams.set('quadro', 'mondo'); location.replace(u);
+  try { localStorage.removeItem('arcipelago-talismani'); localStorage.removeItem('arcipelago-risolti'); } catch { /* niente */ }
+  // si resta nel quadro dov'eri (il gioco completo, ?quadro=tutto, riparte da capo nel Prato)
+  const u = new URL(location.href); u.searchParams.set('quadro', unito ? 'tutto' : 'mondo'); location.replace(u);
 };
 document.getElementById('versione').textContent = 'prova ' + document.documentElement.dataset.v;
 
@@ -394,5 +454,5 @@ renderer.setAnimationLoop((ora) => {
 });
 
 // per il collaudo
-window.__arc = { get gioco() { return gioco; }, apriEditor, get editore() { return editore; }, bozze, salvate, get anim() { return anim; }, pila, STILI, renderer, scegli, entra, esci, get inTransito() { return inTransito; },
+window.__arc = { get gioco() { return gioco; }, talismani, talismanoSotto, apriEditor, get editore() { return editore; }, bozze, salvate, get anim() { return anim; }, pila, STILI, renderer, scegli, entra, esci, get inTransito() { return inTransito; },
   muovi: (dx, dy) => esegui([dx, dy]), fineDemo, cambia: () => esegui('cambia'), annulla, ricomincia, get pittore() { return pittore; } };
