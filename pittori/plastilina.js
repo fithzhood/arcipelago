@@ -446,8 +446,18 @@ export function crea(renderer, gioco, anim, opz = {}) {
       const VAR = 8, k = { ...K, varia, lucente, vetro, add: (o) => scene.add(o) };
       const LATI = [[1, 0], [-1, 0], [0, 1], [0, -1]];
       // il mondo unito (29/11): ogni casella prende l'aspetto della sua regione (la sua fetta)
-      const zonaDi = (x, y) => { const r = liv.regioni.length && liv.regioneDi(Math.round(x), Math.round(y)); return r && ZONE[r.zona] ? (sotto ? incanta(ZONE[r.zona]) : ZONE[r.zona]) : Z; };
-      const nomeZona = (x, y) => (liv.regioni.length && liv.regioneDi(Math.round(x), Math.round(y))?.zona) || opz.zona || 'iniziale';
+      // fuori dalle regioni (i ponti fra l'anello e i mondi, gli isolotti di sfondo) vale la regione più
+      // vicina: prima i ponti prendevano l'aspetto del Prato e sembravano connettori verdi (Luca, 1/12)
+      const regioneQui = (x, y) => {
+        if (!liv.regioni.length) return null;
+        const X = Math.round(x), Y = Math.round(y), dentro = liv.regioneDi(X, Y);
+        if (dentro) return dentro;
+        let meglio = null, d0 = Infinity;
+        for (const r of liv.regioni) { const d = Math.hypot(Math.max(r.x - X, 0, X - (r.x + r.w - 1)), Math.max(r.y - Y, 0, Y - (r.y + r.h - 1))); if (d < d0) { d0 = d; meglio = r; } }
+        return meglio;
+      };
+      const zonaDi = (x, y) => { const r = regioneQui(x, y); return r && ZONE[r.zona] ? (sotto ? incanta(ZONE[r.zona]) : ZONE[r.zona]) : Z; };
+      const nomeZona = (x, y) => regioneQui(x, y)?.zona || opz.zona || 'iniziale';
       // le caselle che risalgono (la ricostruzione di un mondo): ognuna in un mucchio scelto a caso
       const risale = opz.risale, bande = [], NB = 36, caso = Math.random;
       const bandaDi = (x, y) => (risale?.celle?.has(x + ',' + y) ? (bande[Math.floor(caso() * NB)] ??= new THREE.Group()) : null);
