@@ -1,7 +1,7 @@
 // Contenitore delle prove di stile: stesso quadro, stesse regole, stesse animazioni; cambia solo il pittore.
 import * as THREE from 'three';
 import { caricaLivello, Gioco, ricostruisci } from './logica.js';
-import { LIVELLO_PROVA, LIVELLO_FUSIONE, LIVELLO_DUE } from './livello.js';
+import { LIVELLO_PROVA, LIVELLO_FUSIONE, LIVELLO_DUE, LIVELLO_OBLIQUI } from './livello.js';
 import { STILI } from './stili.js';
 import { Animatore } from './animatore.js';
 
@@ -25,12 +25,12 @@ const bozze = new Map(), salvate = new Map();
 const demo = !sviluppo || q.get('demo') === '1'; // ?demo=1 per provarla anche in locale
 const quadroChiesto = q.get('quadro') || (demo ? 'mondo' : 'prova');
 // i quadri che sono parti del mondo (overworld disegnati in Tiled); la zona la dice la mappa
-const MAPPE = { mondo: 'livelli/zona-iniziale.json', rotazione: 'livelli/zona-rotazione.json', specchi: 'livelli/zona-specchi.json', fuoco: 'livelli/zona-fuoco.json', giardino: 'livelli/zona-due.json', tutto: 'livelli/mondo.json', torre: 'livelli/sottolivelli/torre.json' };
+const MAPPE = { mondo: 'livelli/zona-iniziale.json', rotazione: 'livelli/zona-rotazione.json', specchi: 'livelli/zona-specchi.json', scacchiera: 'livelli/zona-scacchiera.json', giardino: 'livelli/zona-due.json', tutto: 'livelli/mondo.json', torre: 'livelli/sottolivelli/torre.json' };
 // ?prova=grande: overworld finto a grandezza vera, solo per misurare il costo del disegno
 const defLivello = q.get('prova') === 'grande'
   ? (await import('./strumenti/mondo-finto.js')).mondoFinto({ W: +q.get('w') || 96, H: +q.get('h') || 72 })
   : MAPPE[quadroChiesto] ? await caricaMappa(MAPPE[quadroChiesto])
-  : { fusione: LIVELLO_FUSIONE, due: LIVELLO_DUE }[quadroChiesto] || LIVELLO_PROVA;
+  : { fusione: LIVELLO_FUSIONE, due: LIVELLO_DUE, obliqui: LIVELLO_OBLIQUI }[quadroChiesto] || LIVELLO_PROVA;
 // le mappe disegnate in Tiled (esportate in JSON: vedi HANDOFF.md)
 async function caricaMappa(url) {
   const { daTiled } = await import('./livelli/tiled.js');
@@ -77,8 +77,8 @@ const nuovoAnim = (g) => new Animatore(g, {
 // ---- i talismani (29/11, PROGETTO §5): uno per mondo, dietro il sigillo del boss. Accendono negli
 // altri mondi la meccanica del loro (glifi, fuochi, gatto) e ricostruiscono il loro mondo in pianura.
 // Nel mondo unito si ricordano, coi sigilli risolti; ?talismani=tutti|nessuno|prato,fuoco per le prove.
-const MONDI_NOMI = { prato: 'del Prato', mulini: 'dei Mulini', specchi: 'degli Specchi', fuoco: 'del Fuoco', giardino: 'del Giardino' };
-const COSA_ACCENDE = { prato: 'i glifi «fino in fondo»', mulini: 'le rotazioni', specchi: 'le simmetrie', fuoco: 'i fuochi', giardino: 'il gatto' };
+const MONDI_NOMI = { prato: 'del Prato', mulini: 'dei Mulini', specchi: 'degli Specchi', scacchiera: 'della Scacchiera', giardino: 'del Giardino' };
+const COSA_ACCENDE = { prato: 'i glifi «fino in fondo»', mulini: 'le rotazioni', specchi: 'le simmetrie', scacchiera: 'i passi obliqui', giardino: 'il gatto' };
 const unito = quadroChiesto === 'tutto';
 const leggiJSON = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
 const qt = q.get('talismani');
@@ -98,8 +98,8 @@ const tasto = (i) => (i === 9 ? '0' : String(i + 1));
 
 // con un solo stile la barra serve a scegliere la zona (tasti 1 2, ?zona=) e il quadro di prova
 // (tasti 3 4 5, ?quadro=). Il quadro si cambia ricaricando: ognuno ha le sue regole e i suoi personaggi.
-const ZONE_PROVA = [['iniziale', 'Prato'], ['fuoco', 'Fuoco'], ['rotazione', 'Mulini'], ['specchi', 'Specchi'], ['due', 'Giardino']];
-const QUADRI = [['prova', 'Prova'], ['fusione', 'Fusione'], ['due', 'In due'], ['mondo', 'Mondo'], ['rotazione', 'Mondo 2'], ['specchi', 'Mondo 3'], ['fuoco', 'Mondo 4'], ['giardino', 'Mondo 5'], ['tutto', 'Tutto'], ['torre', 'Torre']];
+const ZONE_PROVA = [['iniziale', 'Prato'], ['scacchiera', 'Scacchiera'], ['rotazione', 'Mulini'], ['specchi', 'Specchi'], ['due', 'Giardino']];
+const QUADRI = [['prova', 'Prova'], ['fusione', 'Fusione'], ['due', 'In due'], ['obliqui', 'Obliqui'], ['mondo', 'Mondo'], ['rotazione', 'Mondo 2'], ['specchi', 'Mondo 3'], ['scacchiera', 'Mondo 4'], ['giardino', 'Mondo 5'], ['tutto', 'Tutto'], ['torre', 'Torre']];
 const NZ = ZONE_PROVA.length;
 // una mappa può dire lei la sua zona; i bottoni la cambiano comunque, per confronto
 let zona = q.get('zona') || defLivello.zona || leggi('arcipelago-zona', 'iniziale');

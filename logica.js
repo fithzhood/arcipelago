@@ -91,12 +91,12 @@ export function caricaLivello(def, { talismani = null } = {}) {
   return liv;
 }
 
-/** Un livello a due meccaniche con quella dell'ospite spenta: glifi fantasma, fuochi tolti, niente gatto. */
+/**
+ * Un livello a due meccaniche con quella dell'ospite spenta: glifi fantasma (anche i passi obliqui della
+ * Scacchiera), niente gatto. Il fuoco dal 6/12/2026 è una regola generale e non si spegne più.
+ */
 function spegni(def) {
   const qui = new Set(def.spenti.map(([x, y]) => K(x, y)));
-  if (def.talismano === 'fuoco') {
-    return [{ ...def, mappa: def.mappa.map((r, y) => [...r].map((c, x) => (c === 'f' && qui.has(K(x, y)) ? '.' : c)).join('')) }, def.spenti];
-  }
   if (def.talismano === 'giardino') return [{ ...def, gatto: null }, []];
   return [{ ...def, glifi: def.glifi.map((g) => (qui.has(K(g.x, g.y)) ? { ...g, fantasma: true } : g)) }, []];
 }
@@ -164,7 +164,7 @@ function abbellisci(mappa, r, prima, sigilli) {
   M.forEach((riga, y) => { mappa[y] = riga.join(''); });
 }
 /** I cinque mondi, uno per talismano. */
-export const MONDI = ['prato', 'mulini', 'specchi', 'fuoco', 'giardino'];
+export const MONDI = ['prato', 'mulini', 'specchi', 'scacchiera', 'giardino'];
 
 /**
  * Divisione e fusione, a mossa finita. Prima la divisione: una lastra le cui caselle non si toccano

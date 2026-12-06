@@ -12,7 +12,7 @@ import { ZONE } from './zone.js';
 
 const FIGURE = { coniglio, volpe, gatto };
 // i talismani dei mondi, nell'ordine delle nicchie della torre, col loro colore
-const TALISMANI = [['prato', '#5aa040'], ['mulini', '#d8a840'], ['specchi', '#8ab8e8'], ['fuoco', '#e05a2a'], ['giardino', '#f08ab0']];
+const TALISMANI = [['prato', '#5aa040'], ['mulini', '#d8a840'], ['specchi', '#8ab8e8'], ['scacchiera', '#1f9e8a'], ['giardino', '#f08ab0']];
 // metà dell'altezza della tela in pixel veri: serve ai granelli dei glifi per avere una misura nel mondo
 const ALTEZZA_SCHERMO = { value: 400 };
 
@@ -467,7 +467,7 @@ export function crea(renderer, gioco, anim, opz = {}) {
         if ('#bt'.includes(c)) {
           // un pezzo di plastilina per casella, appena più largo: si schiacciano l'uno contro l'altro
           const v = (x * 7 + y) % VAR, w = (x + y * 9) % VAR;
-          S.add(mesh(varia('cima' + zn + v, () => bitorzola(new RoundedBoxGeometry(1.06, 0.34, 1.06, 3, C.raggio), C.bitorzoli, 2.5, v)), C.colori[(x * 3 + y * 5) % C.colori.length], x, -0.17, y));
+          S.add(mesh(varia('cima' + zn + v, () => bitorzola(new RoundedBoxGeometry(1.06, 0.34, 1.06, 3, C.raggio), C.bitorzoli, 2.5, v)), C.scacchi ? C.scacchi[(x + y) & 1][(x * 3 + y * 5) % 2] : C.colori[(x * 3 + y * 5) % C.colori.length], x, -0.17, y));
           let d = 0; while (d < 3 && LATI.every(([a, b]) => eIsola(liv, x + a * (d + 1), y + b * (d + 1)))) d++;
           const sotto = mesh(varia('pancia' + w, () => bitorzola(palla(0.58, 14), 0.18, 2.2, w)), Z.pancia[rnd() < 0.5 ? 0 : 1], x, -0.36 - 0.58 * (1 + d * 0.45) * 0.85, y);
           // la pancia sta sotto l'isola: la sua ombra cadrebbe nel vuoto, e nel passaggio delle ombre era metà dei triangoli

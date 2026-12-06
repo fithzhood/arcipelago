@@ -69,6 +69,9 @@ function tappeto(n, seme, cuori = false) {
   const t = mergeGeometries(pezzi); pezzi.forEach((g) => g.dispose()); return t;
 }
 
+/** Un pezzo degli scacchi tornito: `profilo` è [[raggio, altezza], ...] dal piede alla cima. */
+function pezzo(profilo) { return new THREE.LatheGeometry(profilo.map(([r, h]) => new THREE.Vector2(r, h)), 18); }
+
 /** Particelle semplici: un insieme di mesh che una funzione muove a ogni fotogramma. */
 function sciame(scene, n, fab) { const v = []; for (let i = 0; i < n; i++) { const o = fab(i); scene.add(o); v.push(o); } return v; }
 
@@ -485,6 +488,131 @@ export const ZONE = {
         for (const o of lampi) { const a = Math.max(0, Math.sin(t * 1.7 + o.userData.f * 3)); o.scale.setScalar(0.2 + a * 1.2); }
         lampoMat.opacity = 0.9;
         for (const p of girano) { p.rotation.y += dt * 0.4; p.position.y = 0.6 + Math.sin(t * 0.9) * 0.15; }
+      };
+    },
+  },
+
+  // Zona dei passi obliqui (6/12/2026, al posto del mondo del Fuoco): la Scacchiera dei maghi. Isole a
+  // pavimento di marmo a scacchi chiari e scuri, così le diagonali si leggono già nel pavimento (le
+  // strisce dello stesso colore); i pezzi degli scacchi dei maghi, giganti e rovesciati; cipressi
+  // potati e bossi. La vita: rondini che volano sempre di sbieco.
+  scacchiera: {
+    nome: 'Scacchiera',
+    cielo: [[0, '#1f3a4a'], [0.5, '#6aa6a2'], [1, '#eef0dc']],
+    nebbia: '#94bab4', nuvole: ['#f6f8f0', '#9ab8b2'],
+    luce: { cielo: '#f2fff8', terra: '#3a4a4c', amb: 1.05, sole: '#fff6e4', forza: 2.5, riflesso: '#a8e0d4', forzaRiflesso: 0.8, daRiflesso: [-6, 5, 8] },
+    // `scacchi`: il colore della cima va a scacchi ((x + y) pari o dispari), con due varianti ciascuno
+    cima: { scacchi: [['#e4dccb', '#ddd4c2'], ['#4e4a5c', '#555064']], colori: ['#e4dccb'], raggio: 0.04, bitorzoli: 0.018 },
+    pancia: ['#8a8496', '#7c7688'], roccia: '#9a94a4', radice: '#5c5668',
+
+    arredo(k, x, y, rnd) {
+      if (rnd() > 0.4) return;
+      const [dx, dz] = angolo(rnd, Math.floor(rnd() * 4)), px = x + dx, pz = y + dz, r = rnd();
+      if (r < 0.45) { // una scheggia di marmo, piatta
+        const s = k.mesh(k.varia('scheggia-marmo', () => k.bitorzola(new THREE.CylinderGeometry(0.08, 0.09, 0.03, 5), 0.015, 6)), (x + y) & 1 ? '#e4dccb' : '#4e4a5c', px, 0.012, pz);
+        s.rotation.y = rnd() * 3; s.castShadow = false; k.add(s);
+      } else if (r < 0.8) { // muschio nelle fughe fra le lastre
+        const m = k.mesh(k.varia('muschio-fuga', () => k.bitorzola(k.palla(0.06, 7), 0.02, 6)), '#6a9a6a', px, 0.012, pz); m.scale.set(1.4, 0.35, 0.8); m.rotation.y = rnd() < 0.5 ? 0 : Math.PI / 2; m.castShadow = false; k.add(m);
+      } else { // una pedina caduta, piccola come un bottone
+        const p = k.mesh(k.varia('pedina', () => k.bitorzola(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 14), 0.008, 8)), rnd() < 0.5 ? '#f0e8d8' : '#3c3848', px, 0.015, pz); k.add(p);
+      }
+    },
+    // sotto i bordi: gradini di marmo che scendono nel vuoto, a scalare (la riva a dente di sega)
+    bordo(k, x, y, verso, rnd) {
+      if (rnd() > 0.5) return;
+      const [vx, vz] = verso, t = (rnd() - 0.5) * 0.5;
+      for (let j = 0; j < 2; j++) {
+        const g = k.mesh(k.varia('gradino', () => k.bitorzola(new RoundedBoxGeometry(0.3, 0.1, 0.3, 2, 0.03), 0.012, 5)), j ? '#4e4a5c' : '#ddd4c2',
+          x + vx * (0.42 - j * 0.08) + vz * (t + j * 0.1), -0.42 - j * 0.16, y + vz * (0.42 - j * 0.08) + vx * (t + j * 0.1));
+        g.castShadow = false; k.add(g);
+      }
+    },
+    // il bosso potato a palla su un vaso quadrato
+    cespuglio(k, x, y) {
+      k.add(k.mesh(k.varia('vaso-quadro', () => k.bitorzola(new RoundedBoxGeometry(0.36, 0.2, 0.36, 2, 0.04), 0.012, 5)), '#cfc5b2', x, 0.1, y));
+      k.add(k.mesh(k.varia('bosso', () => k.bitorzola(k.palla(0.27, 14), 0.035, 7)), '#3e7a52', x, 0.42, y));
+    },
+    // l'albero: un cipresso potato a tre palle una sopra l'altra
+    albero(k, x, y) {
+      k.add(k.mesh(k.varia('fusto-cipresso', () => new THREE.CylinderGeometry(0.05, 0.07, 1.4, 8)), '#6a4a34', x, 0.7, y));
+      [[0.32, 0.45], [0.25, 0.95], [0.17, 1.35]].forEach(([r, h], i) => k.add(k.mesh(k.varia('palla-cipresso' + i, () => k.bitorzola(k.palla(r, 12), 0.03, 6, i)), '#2f6a48', x, h, y)));
+    },
+    // lo scoglio: un pedone di marmo caduto su un fianco
+    scoglio(k, x, y) {
+      const p = new THREE.Group(); p.position.set(x, 0.2, y); p.rotation.set(0, 0.6, Math.PI / 2); k.add(p);
+      p.add(k.mesh(k.varia('pedone', () => k.bitorzola(pezzo([[0.24, 0], [0.24, 0.07], [0.16, 0.12], [0.09, 0.3], [0.13, 0.36], [0.07, 0.4], [0.16, 0.5], [0.16, 0.6], [0.06, 0.72], [0, 0.73]]), 0.012, 5)), '#e8e0d0', 0, -0.36, 0));
+    },
+    // il pilastro: una torre degli scacchi, scura, con i merli
+    pilastro(k, x, y) {
+      k.add(k.mesh(k.varia('torre-scacchi', () => k.bitorzola(pezzo([[0.36, 0], [0.36, 0.12], [0.28, 0.2], [0.22, 0.3], [0.2, 1.05], [0.3, 1.15], [0.3, 1.32], [0, 1.32]]), 0.014, 4)), '#4a4658', x, 0, y));
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        k.add(k.mesh(k.varia('merlo', () => new RoundedBoxGeometry(0.16, 0.16, 0.12, 2, 0.03)), '#4a4658', x + Math.cos(a) * 0.22, 1.4, y + Math.sin(a) * 0.22));
+      }
+    },
+
+    // i pezzi dei maghi: un re gigante caduto di traverso su un isolotto a scacchi, il cavallo in piedi
+    // accanto; nel secondo posto un alfiere sospeso che gira piano (la vita)
+    scenografia(k, [[hx, hz], [ax, az]], sorgenti) {
+      const po = isolotto(k, 1.9, '#ddd4c2', '#7c7688'); po.position.set(hx, -1.2, hz); k.add(po);
+      const m = (geo, col, x, y, z) => { const o = k.mesh(geo, col, x, y, z); po.add(o); return o; };
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if ((i + j) & 1) { const q = m(new RoundedBoxGeometry(0.62, 0.04, 0.62, 1, 0.02), '#4e4a5c', i * 0.62, 0.02, j * 0.62); q.castShadow = false; }
+      const re = new THREE.Group(); re.position.set(0.1, 0.42, 0.2); re.rotation.set(0.15, 0.5, Math.PI / 2 - 0.12); po.add(re);
+      re.add(k.mesh(k.bitorzola(pezzo([[0.55, 0], [0.55, 0.15], [0.4, 0.28], [0.26, 0.5], [0.2, 1.6], [0.38, 1.75], [0.24, 1.9], [0.34, 2.2], [0, 2.3]]), 0.02, 4), '#e8e0d0', 0, -1.1, 0));
+      const cr = k.mesh(new RoundedBoxGeometry(0.1, 0.42, 0.1, 2, 0.03), '#e8e0d0', 0, 1.36, 0); re.add(cr);
+      re.add(k.mesh(new RoundedBoxGeometry(0.3, 0.1, 0.1, 2, 0.03), '#e8e0d0', 0, 1.42, 0));
+      // il cavallo: una base e una testa a blocchi (niente coni)
+      const ca = new THREE.Group(); ca.position.set(-1.05, 0, -0.55); ca.rotation.y = 0.8; po.add(ca);
+      ca.add(k.mesh(k.bitorzola(pezzo([[0.42, 0], [0.42, 0.14], [0.3, 0.24], [0.26, 0.5], [0, 0.5]]), 0.02, 4), '#4a4658', 0, 0, 0));
+      const collo = k.mesh(k.bitorzola(new RoundedBoxGeometry(0.34, 0.8, 0.4, 3, 0.1), 0.03, 4), '#4a4658', 0, 0.85, -0.05); collo.rotation.x = -0.25; ca.add(collo);
+      const muso = k.mesh(k.bitorzola(new RoundedBoxGeometry(0.3, 0.3, 0.58, 3, 0.1), 0.03, 4), '#4a4658', 0, 1.15, 0.2); muso.rotation.x = 0.35; ca.add(muso);
+      ca.add(k.mesh(k.palla(0.05, 8), k.lucente('#7ae0c8', 1.6), 0.16, 1.2, 0.18));
+      sorgenti.push({ alfiere: [ax, 0.8, az] });
+    },
+
+    // lontano: isolotti a scacchi
+    sfondo(k, x, z, y, rnd) {
+      const r = Math.round((0.6 + rnd() * 0.7) * 2) / 2, g = isolotto(k, r, '#ddd4c2', '#7c7688'); g.position.set(x, y, z); g.scale.setScalar(0.8); k.add(g);
+      const q = k.mesh(k.varia('scacchi-sfondo', () => new RoundedBoxGeometry(0.5, 0.03, 0.5, 1, 0.01)), '#4e4a5c', 0, 0.02, 0); q.rotation.y = rnd() * 3; g.add(q);
+      if (rnd() < 0.5) { const t = k.mesh(k.varia('pedone', () => k.bitorzola(pezzo([[0.24, 0], [0.24, 0.07], [0.16, 0.12], [0.09, 0.3], [0.13, 0.36], [0.07, 0.4], [0.16, 0.5], [0.16, 0.6], [0.06, 0.72], [0, 0.73]]), 0.012, 5)), '#e8e0d0', (rnd() - 0.5) * r, 0, (rnd() - 0.5) * r); g.add(t); }
+    },
+
+    vita(k, scene, liv, sorgenti) {
+      const W = liv.W, H = liv.H, rnd = Math.random;
+      const corpoMat = k.A('#2a2e44'), pettoMat = k.A('#f0ece0');
+      const geoC = k.palla(0.06, 8), geoA = new RoundedBoxGeometry(0.2, 0.012, 0.07, 1, 0.005);
+      // le rondini: volano sempre in diagonale, a coppie di versi (↗ ↙ o ↖ ↘), e rientrano dall'altra parte
+      const VERSI = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
+      const nuova = (o, ovunque) => {
+        const [vx, vz] = VERSI[Math.floor(rnd() * 4)], u = o.userData;
+        u.v = [vx, vz]; u.vel = 1.6 + rnd() * 1.2; u.f = rnd() * 6; u.h = 1.2 + rnd() * 2.5;
+        const t = ovunque ? rnd() : 0, L = Math.max(W, H) + 10;
+        o.position.set(W / 2 - vx * L / 2 + vx * t * L + (rnd() - 0.5) * W, u.h, H / 2 - vz * L / 2 + vz * t * L + (rnd() - 0.5) * H);
+        o.rotation.y = Math.atan2(vx, vz);
+      };
+      const rondini = sciame(scene, 14, () => {
+        const o = new THREE.Group();
+        const c = new THREE.Mesh(geoC, corpoMat); c.scale.set(0.7, 0.6, 1.6); o.add(c);
+        const p = new THREE.Mesh(geoC, pettoMat); p.scale.set(0.5, 0.4, 1.1); p.position.y = -0.02; o.add(p);
+        for (const s of [-1, 1]) { const a = new THREE.Mesh(geoA, corpoMat); a.position.x = s * 0.12; a.userData.s = s; o.add(a); }
+        nuova(o, true); return o;
+      });
+      const girano = [];
+      for (const s of sorgenti) if (s.alfiere) {
+        const a = new THREE.Mesh(k.bitorzola(pezzo([[0.4, 0], [0.4, 0.12], [0.26, 0.24], [0.16, 0.5], [0.13, 1.1], [0.3, 1.2], [0.2, 1.28], [0.3, 1.5], [0.2, 1.75], [0, 1.85]]), 0.02, 4), k.A('#e8e0d0'));
+        a.position.set(...s.alfiere); a.rotation.z = 0.5; scene.add(a);
+        const c = new THREE.Mesh(k.palla(0.09, 8), k.lucente('#7ae0c8', 2)); c.position.y = 1.5; a.add(c);
+        girano.push(a);
+      }
+      return (dt, t) => {
+        for (const o of rondini) {
+          const u = o.userData;
+          o.position.x += u.v[0] * u.vel * dt * 0.707; o.position.z += u.v[1] * u.vel * dt * 0.707;
+          o.position.y = u.h + Math.sin(t * 1.3 + u.f) * 0.15;
+          for (const w of o.children) if (w.userData.s) w.rotation.z = w.userData.s * Math.sin(t * 14 + u.f) * 0.6;
+          if (o.position.x < -12 || o.position.x > W + 12 || o.position.z < -12 || o.position.z > H + 12) nuova(o, false);
+        }
+        for (const a of girano) { a.rotation.y += dt * 0.35; a.position.y = 0.8 + Math.sin(t * 0.8) * 0.15; }
       };
     },
   },

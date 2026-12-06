@@ -323,7 +323,7 @@
                 {
                  "height":64,
                  "id":11,
-                 "name":"torre-fuoco",
+                 "name":"torre-scacchiera",
                  "opacity":1,
                  "properties":[
                         {
@@ -359,7 +359,7 @@
                 {
                  "height":64,
                  "id":13,
-                 "name":"torre-prato-fuoco",
+                 "name":"torre-prato-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -377,7 +377,7 @@
                 {
                  "height":64,
                  "id":14,
-                 "name":"torre-prato-giardino",
+                 "name":"torre-prato-mulini",
                  "opacity":1,
                  "properties":[
                         {
@@ -395,7 +395,7 @@
                 {
                  "height":64,
                  "id":15,
-                 "name":"torre-prato-mulini",
+                 "name":"torre-prato-scacchiera",
                  "opacity":1,
                  "properties":[
                         {
@@ -431,7 +431,7 @@
                 {
                  "height":64,
                  "id":17,
-                 "name":"torre-mulini-fuoco",
+                 "name":"torre-mulini-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -449,7 +449,7 @@
                 {
                  "height":64,
                  "id":18,
-                 "name":"torre-mulini-giardino",
+                 "name":"torre-mulini-scacchiera",
                  "opacity":1,
                  "properties":[
                         {
@@ -485,7 +485,7 @@
                 {
                  "height":64,
                  "id":20,
-                 "name":"torre-specchi-fuoco",
+                 "name":"torre-specchi-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -503,7 +503,7 @@
                 {
                  "height":64,
                  "id":21,
-                 "name":"torre-specchi-giardino",
+                 "name":"torre-specchi-scacchiera",
                  "opacity":1,
                  "properties":[
                         {
@@ -521,7 +521,7 @@
                 {
                  "height":64,
                  "id":22,
-                 "name":"torre-fuoco-giardino",
+                 "name":"torre-scacchiera-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -539,7 +539,7 @@
                 {
                  "height":64,
                  "id":23,
-                 "name":"torre-prato-fuoco-giardino",
+                 "name":"torre-prato-mulini-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -557,7 +557,7 @@
                 {
                  "height":64,
                  "id":24,
-                 "name":"torre-prato-mulini-fuoco",
+                 "name":"torre-prato-mulini-scacchiera",
                  "opacity":1,
                  "properties":[
                         {
@@ -575,7 +575,7 @@
                 {
                  "height":64,
                  "id":25,
-                 "name":"torre-prato-mulini-giardino",
+                 "name":"torre-prato-mulini-specchi",
                  "opacity":1,
                  "properties":[
                         {
@@ -593,7 +593,7 @@
                 {
                  "height":64,
                  "id":26,
-                 "name":"torre-prato-mulini-specchi",
+                 "name":"torre-prato-scacchiera-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -611,7 +611,7 @@
                 {
                  "height":64,
                  "id":27,
-                 "name":"torre-prato-specchi-fuoco",
+                 "name":"torre-prato-specchi-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -629,7 +629,7 @@
                 {
                  "height":64,
                  "id":28,
-                 "name":"torre-prato-specchi-giardino",
+                 "name":"torre-prato-specchi-scacchiera",
                  "opacity":1,
                  "properties":[
                         {
@@ -647,7 +647,7 @@
                 {
                  "height":64,
                  "id":29,
-                 "name":"torre-mulini-fuoco-giardino",
+                 "name":"torre-mulini-scacchiera-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -665,7 +665,7 @@
                 {
                  "height":64,
                  "id":30,
-                 "name":"torre-mulini-specchi-fuoco",
+                 "name":"torre-mulini-specchi-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -684,7 +684,7 @@
                 {
                  "height":64,
                  "id":31,
-                 "name":"torre-mulini-specchi-giardino",
+                 "name":"torre-mulini-specchi-scacchiera",
                  "opacity":1,
                  "properties":[
                         {
@@ -702,7 +702,7 @@
                 {
                  "height":64,
                  "id":32,
-                 "name":"torre-specchi-fuoco-giardino",
+                 "name":"torre-specchi-scacchiera-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -720,7 +720,7 @@
                 {
                  "height":64,
                  "id":33,
-                 "name":"torre-prato-mulini-fuoco-giardino",
+                 "name":"torre-prato-mulini-scacchiera-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -738,7 +738,7 @@
                 {
                  "height":64,
                  "id":34,
-                 "name":"torre-prato-mulini-specchi-fuoco",
+                 "name":"torre-prato-mulini-specchi-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -756,7 +756,7 @@
                 {
                  "height":64,
                  "id":35,
-                 "name":"torre-prato-mulini-specchi-giardino",
+                 "name":"torre-prato-mulini-specchi-scacchiera",
                  "opacity":1,
                  "properties":[
                         {
@@ -774,7 +774,7 @@
                 {
                  "height":64,
                  "id":36,
-                 "name":"torre-prato-specchi-fuoco-giardino",
+                 "name":"torre-prato-specchi-scacchiera-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -792,7 +792,7 @@
                 {
                  "height":64,
                  "id":37,
-                 "name":"torre-mulini-specchi-fuoco-giardino",
+                 "name":"torre-mulini-specchi-scacchiera-giardino",
                  "opacity":1,
                  "properties":[
                         {
@@ -845,7 +845,7 @@
                         {
                          "name":"livelli",
                          "type":"string",
-                         "value":"torre-prato,torre-mulini,torre-specchi,torre-fuoco,torre-giardino"
+                         "value":"torre-prato,torre-mulini,torre-specchi,torre-scacchiera,torre-giardino"
                         }],
                  "rotation":0,
                  "type":"",
@@ -863,7 +863,7 @@
                         {
                          "name":"livelli",
                          "type":"string",
-                         "value":"torre-prato-fuoco,torre-prato-giardino,torre-prato-mulini,torre-prato-specchi,torre-mulini-fuoco,torre-mulini-giardino,torre-mulini-specchi,torre-specchi-fuoco,torre-specchi-giardino,torre-fuoco-giardino"
+                         "value":"torre-prato-giardino,torre-prato-mulini,torre-prato-scacchiera,torre-prato-specchi,torre-mulini-giardino,torre-mulini-scacchiera,torre-mulini-specchi,torre-specchi-giardino,torre-specchi-scacchiera,torre-scacchiera-giardino"
                         }],
                  "rotation":0,
                  "type":"",
@@ -881,7 +881,7 @@
                         {
                          "name":"livelli",
                          "type":"string",
-                         "value":"torre-prato-fuoco-giardino,torre-prato-mulini-fuoco,torre-prato-mulini-giardino,torre-prato-mulini-specchi,torre-prato-specchi-fuoco,torre-prato-specchi-giardino,torre-mulini-fuoco-giardino,torre-mulini-specchi-fuoco,torre-mulini-specchi-giardino,torre-specchi-fuoco-giardino"
+                         "value":"torre-prato-mulini-giardino,torre-prato-mulini-scacchiera,torre-prato-mulini-specchi,torre-prato-scacchiera-giardino,torre-prato-specchi-giardino,torre-prato-specchi-scacchiera,torre-mulini-scacchiera-giardino,torre-mulini-specchi-giardino,torre-mulini-specchi-scacchiera,torre-specchi-scacchiera-giardino"
                         }],
                  "rotation":0,
                  "type":"",
@@ -899,7 +899,7 @@
                         {
                          "name":"livelli",
                          "type":"string",
-                         "value":"torre-prato-mulini-fuoco-giardino,torre-prato-mulini-specchi-fuoco,torre-prato-mulini-specchi-giardino,torre-prato-specchi-fuoco-giardino,torre-mulini-specchi-fuoco-giardino"
+                         "value":"torre-prato-mulini-scacchiera-giardino,torre-prato-mulini-specchi-giardino,torre-prato-mulini-specchi-scacchiera,torre-prato-specchi-scacchiera-giardino,torre-mulini-specchi-scacchiera-giardino"
                         }],
                  "rotation":0,
                  "type":"",

@@ -94,3 +94,30 @@ export const LIVELLO_DUE = {
     { x: 7, y: 6, tipo: 'M', asse: '-' },
   ],
 };
+
+// Il quadro dei passi obliqui (6/12/2026): la lastra grigia scende di sbieco «fino in fondo» e si ferma
+// allo spigolo del pilastro (in diagonale non si passa fra due spigoli se anche un solo lato è
+// occupato); un passo obliquo indietro la sposta di lato, e il secondo «fino in fondo» la porta
+// davanti all'isola dell'uscita.
+export const LIVELLO_OBLIQUI = {
+  mappa: [
+    '................',
+    '###.............',
+    '###.............',
+    '###.............',
+    '................',
+    '........p.......',
+    '................',
+    '..........######',
+    '..........######',
+    '..........######',
+  ],
+  coniglio: [1, 2],
+  meta: [14, 8],
+  lastre: [{ colore: '#c2ccd8', celle: [[3, 2], [4, 2]] }],
+  glifi: [
+    { x: 3, y: 2, tipo: 'T', d: [1, 1], n: 0 },
+    { x: 7, y: 5, tipo: 'T', d: [-1, 1], n: 1 },
+    { x: 5, y: 6, tipo: 'T', d: [1, 1], n: 0 },
+  ],
+};
